@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Checklist">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Flight Checklist</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #171b22; --line: #2a303b; --text: #e8ecf2; --muted: #8b95a5;
+    --accent: #4fb3ff; --done: #3ccf8e; --warn: #ffb547; --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 0; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; gap: 10px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; letter-spacing: .2px; }
+  .progress { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; margin: 10px 0 0; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--done); transition: width .25s; }
+  nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 15px; }
+  nav button.on { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  nav button .n { opacity: .7; margin-left: 6px; font-size: 13px; }
+  main { padding: 12px 16px calc(env(safe-area-inset-bottom) + 110px); max-width: 720px; margin: 0 auto; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.item { display: flex; align-items: center; gap: 12px; padding: 14px 12px; margin-bottom: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; user-select: none; }
+  li.item .box { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--muted);
+    display: grid; place-items: center; transition: all .15s; }
+  li.item.done .box { background: var(--done); border-color: var(--done); }
+  li.item.done .box::after { content: ""; width: 7px; height: 13px; border: solid #062014;
+    border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  li.item .label { flex: 1; }
+  li.item.done .label { color: var(--muted); text-decoration: line-through; }
+  li.item .ctl { display: none; gap: 4px; }
+  body.edit li.item .ctl { display: flex; }
+  body.edit li.item .box { display: none; }
+  .ctl button, .tool { border: 1px solid var(--line); background: #222834; color: var(--text);
+    border-radius: 8px; min-width: 36px; height: 36px; font: inherit; font-size: 15px; padding: 0 10px; }
+  .ctl button.del { color: var(--danger); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .add { display: none; gap: 8px; margin-top: 6px; }
+  body.edit .add { display: flex; }
+  .add input { flex: 1; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 12px; font: inherit; }
+  .phase-tools { display: none; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+  body.edit .phase-tools { display: flex; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(14,17,22,.96);
+    border-top: 1px solid var(--line); padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+    display: flex; gap: 8px; justify-content: center; }
+  footer button { flex: 1; max-width: 220px; height: 46px; white-space: nowrap; font-size: 15px !important; border-radius: 12px; font: inherit; font-weight: 600;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  footer button.reset { color: var(--warn); }
+  footer button.primary { background: var(--accent); color: #04121f; border-color: var(--accent); }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: flex-end;
+    justify-content: center; z-index: 20; }
+  .sheet.show { display: flex; }
+  .sheet .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0;
+    width: 100%; max-width: 520px; padding: 18px 16px calc(env(safe-area-inset-bottom) + 16px); }
+  .sheet p { margin: 0 0 14px; }
+  .sheet .row { display: flex; gap: 8px; flex-direction: column; }
+  .sheet button { height: 46px; border-radius: 12px; font: inherit; font-weight: 600; border: 1px solid var(--line);
+    background: #222834; color: var(--text); }
+  .sheet button.go { background: var(--warn); color: #241600; border-color: var(--warn); }
+  .sheet textarea { width: 100%; min-height: 160px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 13px ui-monospace, monospace; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 80px); transform: translateX(-50%);
+    background: #2a303b; padding: 8px 14px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="title">Checklist</h1>
+    <span class="progress" id="progress"></span>
+  </div>
+  <div class="bar"><i id="barfill"></i></div>
+  <nav id="tabs"></nav>
+</header>
+
+<main>
+  <ul id="list"></ul>
+  <div class="add">
+    <input id="newItem" placeholder="Add an item…" enterkeyhint="done" autocomplete="off">
+    <button class="tool" id="addBtn">Add</button>
+  </div>
+  <div class="phase-tools">
+    <button class="tool" id="addPhase">+ New phase</button>
+    <button class="tool" id="renamePhase">Rename phase</button>
+    <button class="tool" id="movePhaseL">◀ Move</button>
+    <button class="tool" id="movePhaseR">Move ▶</button>
+    <button class="tool" id="delPhase" style="color:var(--danger)">Delete phase</button>
+    <button class="tool" id="importBtn">Import / export</button>
+  </div>
+</main>
+
+<footer>
+  <button class="reset" id="resetPhase">Reset phase</button>
+  <button class="reset" id="resetAll">Reset all</button>
+  <button id="editBtn">Edit</button>
+</footer>
+
+<div class="sheet" id="confirm"><div class="card">
+  <p id="confirmText"></p>
+  <div class="row"><button class="go" id="confirmYes">Reset</button><button id="confirmNo">Cancel</button></div>
+</div></div>
+
+<div class="sheet" id="io"><div class="card">
+  <p>Copy this to back up your lists, or paste lists here and tap <b>Load</b>.<br>
+  <small style="color:var(--muted)">Format: one phase per line starting with <code>#</code>, then one item per line.</small></p>
+  <textarea id="ioText" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px"><button class="go" id="ioLoad">Load</button><button id="ioClose">Close</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = "aviate-checklist-v1";
+const DEFAULT = {
+  phases: [
+    { name: "Pre-departure", items: ["Licence & medical", "Passport / crew ID", "Uniform & hat", "iPad charged, EFB updated", "Roster checked"] },
+    { name: "Briefing", items: ["OFP & NOTAMs reviewed", "Weather dep / dest / altn", "Fuel decision", "Crew briefing"] },
+    { name: "Layover", items: ["Hotel check-in", "Alarm set", "Pick-up time confirmed"] },
+    { name: "Return / sign-off", items: ["Tech log complete", "Personal items collected", "Sign-off"] }
+  ],
+  done: {}, current: 0
+};
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { S = null; }
+if (!S || !Array.isArray(S.phases)) S = structuredClone(DEFAULT);
+S.done ||= {}; S.current = Math.min(S.current || 0, S.phases.length - 1);
+
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const phase = () => S.phases[S.current];
+const doneKey = (p, i) => p + "::" + i;   // ticks keyed by phase+item text
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1400); }
+
+function render() {
+  const p = phase();
+  $("tabs").innerHTML = "";
+  S.phases.forEach((ph, idx) => {
+    const n = ph.items.filter(i => S.done[doneKey(ph.name, i)]).length;
+    const b = document.createElement("button");
+    b.className = idx === S.current ? "on" : "";
+    b.innerHTML = `${esc(ph.name)}<span class="n">${n}/${ph.items.length}</span>`;
+    b.onclick = () => { S.current = idx; save(); render(); };
+    $("tabs").appendChild(b);
+  });
+  const list = $("list"); list.innerHTML = "";
+  if (!p) { list.innerHTML = '<div class="empty">No phases yet — tap Edit to add one.</div>'; return; }
+  if (!p.items.length) list.innerHTML = '<div class="empty">No items — tap Edit to add some.</div>';
+  p.items.forEach((it, i) => {
+    const li = document.createElement("li");
+    const isDone = !!S.done[doneKey(p.name, it)];
+    li.className = "item" + (isDone ? " done" : "");
+    li.innerHTML = `<span class="box"></span><span class="label">${esc(it)}</span>
+      <span class="ctl"><button data-a="up">↑</button><button data-a="down">↓</button>
+      <button data-a="ren">✎</button><button class="del" data-a="del">✕</button></span>`;
+    li.onclick = e => {
+      const a = e.target.dataset && e.target.dataset.a;
+      if (document.body.classList.contains("edit")) { if (a) editItem(a, i); return; }
+      const k = doneKey(p.name, it);
+      if (S.done[k]) delete S.done[k]; else S.done[k] = 1;   // tap again to untick
+      save(); render();
+    };
+    list.appendChild(li);
+  });
+  const n = p.items.filter(i => S.done[doneKey(p.name, i)]).length;
+  $("title").textContent = p.name;
+  $("progress").textContent = `${n} / ${p.items.length}`;
+  $("barfill").style.width = p.items.length ? (100 * n / p.items.length) + "%" : "0";
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function editItem(a, i) {
+  const p = phase(), it = p.items[i];
+  if (a === "up" && i > 0) [p.items[i - 1], p.items[i]] = [p.items[i], p.items[i - 1]];
+  if (a === "down" && i < p.items.length - 1) [p.items[i + 1], p.items[i]] = [p.items[i], p.items[i + 1]];
+  if (a === "del") { p.items.splice(i, 1); delete S.done[doneKey(p.name, it)]; }
+  if (a === "ren") {
+    const v = prompt("Rename item", it);
+    if (v && v.trim()) { const was = S.done[doneKey(p.name, it)]; delete S.done[doneKey(p.name, it)];
+      p.items[i] = v.trim(); if (was) S.done[doneKey(p.name, p.items[i])] = 1; }
+  }
+  save(); render();
+}
+
+function ask(text, fn) {
+  $("confirmText").textContent = text; $("confirm").classList.add("show");
+  $("confirmYes").onclick = () => { $("confirm").classList.remove("show"); fn(); };
+}
+$("confirmNo").onclick = () => $("confirm").classList.remove("show");
+
+$("resetPhase").onclick = () => { const p = phase(); if (!p) return;
+  ask(`Untick everything in “${p.name}”?`, () => { p.items.forEach(i => delete S.done[doneKey(p.name, i)]); save(); render(); toast("Phase reset"); }); };
+$("resetAll").onclick = () => ask("Untick every item in every phase?", () => { S.done = {}; save(); render(); toast("All reset"); });
+$("editBtn").onclick = () => { const on = document.body.classList.toggle("edit");
+  $("editBtn").textContent = on ? "Done" : "Edit"; $("editBtn").classList.toggle("primary", on); };
+
+function addItem() { const v = $("newItem").value.trim(); if (!v || !phase()) return;
+  phase().items.push(v); $("newItem").value = ""; save(); render(); }
+$("addBtn").onclick = addItem;
+$("newItem").addEventListener("keydown", e => { if (e.key === "Enter") addItem(); });
+
+$("addPhase").onclick = () => { const v = prompt("New phase name"); if (!v || !v.trim()) return;
+  S.phases.push({ name: v.trim(), items: [] }); S.current = S.phases.length - 1; save(); render(); };
+$("renamePhase").onclick = () => { const p = phase(); if (!p) return; const v = prompt("Rename phase", p.name);
+  if (!v || !v.trim()) return; const nd = {};
+  Object.keys(S.done).forEach(k => nd[k.startsWith(p.name + "::") ? v.trim() + k.slice(p.name.length) : k] = 1);
+  S.done = nd; p.name = v.trim(); save(); render(); };
+$("delPhase").onclick = () => { const p = phase(); if (!p) return;
+  ask(`Delete the phase “${p.name}” and its ${p.items.length} items?`, () => {
+    S.phases.splice(S.current, 1); S.current = Math.max(0, S.current - 1); save(); render(); }); };
+function movePhase(d) { const i = S.current, j = i + d; if (j < 0 || j >= S.phases.length) return;
+  [S.phases[i], S.phases[j]] = [S.phases[j], S.phases[i]]; S.current = j; save(); render(); }
+$("movePhaseL").onclick = () => movePhase(-1);
+$("movePhaseR").onclick = () => movePhase(1);
+
+$("importBtn").onclick = () => {
+  $("ioText").value = S.phases.map(p => "# " + p.name + "\n" + p.items.join("\n")).join("\n\n");
+  $("io").classList.add("show");
+};
+$("ioClose").onclick = () => $("io").classList.remove("show");
+$("ioLoad").onclick = () => {
+  const phases = []; let cur = null;
+  $("ioText").value.split("\n").map(l => l.trim()).filter(Boolean).forEach(l => {
+    if (l.startsWith("#")) { cur = { name: l.replace(/^#+\s*/, ""), items: [] }; phases.push(cur); }
+    else { if (!cur) { cur = { name: "Checklist", items: [] }; phases.push(cur); } cur.items.push(l.replace(/^[-*•]\s*/, "")); }
+  });
+  if (!phases.length) return toast("Nothing to load");
+  S.phases = phases; S.current = 0; save(); render(); $("io").classList.remove("show"); toast("Lists loaded");
+};
+
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
